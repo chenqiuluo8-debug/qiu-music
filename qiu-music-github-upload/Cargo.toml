@@ -1,0 +1,31 @@
+[package]
+name = "melody"
+version = "1.8.0"
+edition = "2021"
+authors = ["Melody contributors"]
+description = "像刷视频一样听歌的沉浸式音乐播放器，兼容洛雪音乐自定义音源协议"
+readme = "README.md"
+license = "MIT"
+# 发布到 GitHub 后把下面地址改成你的仓库地址
+repository = "https://github.com/yourname/melody"
+keywords = ["music", "player", "lx-music", "quickjs", "recommendation"]
+categories = ["multimedia"]
+
+[dependencies]
+axum = { version = "0.8", features = ["ws"] }
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "blocking"] }
+rquickjs = { version = "0.15", features = ["macro"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rand = "0.9"
+tracing = "0.1"
+tracing-subscriber = "0.3"
+urlencoding = "2"
+cpal = "0.15"
+flate2 = "1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true

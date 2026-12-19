@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>qiu music 桌面歌词</title>
+<style>
+  :root{
+    --fs:30px;
+    --dl-color:#ffffff;
+    --dl-color-rgb:255,255,255;
+    --dl-color-rgb-s:255 255 255;
+    --dl-op:1;
+    --dl-clear:.72;
+    --dl-accent-rgb:10 132 255;
+    --dl-fill-a:#ffffff;
+    --dl-fill-b:#ffffff;
+    --dl-font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:transparent !important}
+  body{
+    font-family:var(--dl-font);
+    color:#fff;user-select:none;-webkit-user-select:none;cursor:default;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* 歌词窗完全透明：没有任何背景框 / 黑框 / 胶囊 / 边框 / 阴影，
+     材质效果（透明 / 模糊 / 亚克力 / 透光 / 液态玻璃）只作用在文字本身 */
+  #wrap{
+    position:absolute;inset:0;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:10px 26px;text-align:center;
+    opacity:var(--dl-op);
+    background:transparent !important;border:0 !important;box-shadow:none !important;
+    transition:opacity .18s ease;
+  }
+  #wrap > *{position:relative;z-index:2}
+
+  /* 当前句：基础层（整句）+ 进度层（卡拉 OK 填充） */
+  #cur{
+    position:relative;display:inline-block;max-width:100%;min-height:1.3em;
+    font-size:var(--fs);font-weight:800;line-height:1.3;letter-spacing:.4px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    transition:font-size .2s ease;
+  }
+  /* 只用文字本身着色（color / text-shadow / text-stroke），
+     绝不使用 background-clip:text —— 它在 WebView2 会漏出矩形底色，看起来像歌词框 */
+  #cur .base{
+    display:block;color:var(--dl-color);opacity:.9;
+    text-shadow:0 2px 3px rgba(0,0,0,.85),0 0 16px rgba(0,0,0,.55),0 0 36px rgba(0,0,0,.35);
+  }
+  #cur .fill{
+    position:absolute;left:0;top:0;width:100%;height:100%;
+    display:block;white-space:nowrap;overflow:hidden;pointer-events:none;
+    color:var(--dl-fill-b);-webkit-text-stroke:.4px rgb(255 255 255 / .55);
+    text-shadow:0 2px 3px rgba(0,0,0,.62),0 0 16px rgb(var(--dl-color-rgb-s) / .45);
+    clip-path:inset(0 calc(100% - var(--p,100%)) 0 0);
+    transition:opacity .2s;
+    opacity:1;
+  }
+  #next{
+    margin-top:8px;max-width:100%;
+    font-size:calc(var(--fs) * .52);font-weight:650;line-height:1.35;letter-spacing:.3px;
+    color:rgba(var(--dl-color-rgb),.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    text-shadow:0 2px 3px rgba(0,0,0,.88),0 0 16px rgba(0,0,0,.6);
+    transition:font-size .2s ease,color .2s ease;min-height:1.35em;
+  }
+  body.idle #cur{font-size:calc(var(--fs) * .8);font-weight:750}
+  body.idle #next{font-size:calc(var(--fs) * .42);color:rgba(var(--dl-color-rgb),.62);font-weight:500}
+
+  /* ============================================================
+     文字材质（只作用在文字上，不产生任何背景框）
+     ============================================================ */
+
+  /* 透明：纯色文字 + 清晰投影，无额外材质效果 */
+  body[data-glass="clear"] #cur .base{
+    color:var(--dl-color);opacity:.96;
+    text-shadow:0 2px 2px rgba(0,0,0,.92),0 0 10px rgba(0,0,0,.65);
+  }
+  body[data-glass="clear"] #cur .fill{
+    color:#fff;-webkit-text-stroke:0;text-shadow:0 2px 2px rgba(0,0,0,.75);
+  }
+
+  /* 模糊：磨砂柔光文字 —— 字面略微柔化 + 柔和外发光，像隔着毛玻璃 */
+  body[data-glass="blur"] #cur .base{
+    color:rgb(var(--dl-color-rgb-s) / .9);
+    filter:blur(.45px);
+    text-shadow:0 2px 5px rgba(0,0,0,.62),0 0 8px rgb(var(--dl-color-rgb-s) / .28);
+  }
+  body[data-glass="blur"] #cur .fill{
+    filter:blur(.35px);
+    text-shadow:0 0 8px rgb(var(--dl-color-rgb-s) / .4),0 1px 3px rgba(0,0,0,.6);
+  }
+  body[data-glass="blur"] #next{
+    text-shadow:0 2px 6px rgba(0,0,0,.7),0 0 14px rgb(var(--dl-color-rgb-s) / .35);
+  }
+
+  /* 亚克力：浓实、高对比 —— 顶部一线高光 + 紧致深色投影 + 厚实外轮廓 */
+  body[data-glass="acrylic"] #cur .base{
+    color:var(--dl-color);opacity:1;-webkit-text-stroke:.5px rgb(255 255 255 / .35);
+    text-shadow:0 -1px 0 rgb(255 255 255 / .5),0 2px 6px rgba(0,0,0,.9),0 3px 12px rgba(0,0,0,.6);
+  }
+  body[data-glass="acrylic"] #cur .fill{
+    text-shadow:0 -1px 0 rgb(255 255 255 / .55),0 2px 5px rgba(0,0,0,.75),0 0 14px rgb(var(--dl-color-rgb-s) / .35);
+  }
+  body[data-glass="acrylic"] #next{
+    color:rgb(var(--dl-color-rgb-s) / .94);
+    text-shadow:0 -1px 0 rgba(255,255,255,.22),0 2px 5px rgba(0,0,0,.9),0 0 12px rgba(0,0,0,.55);
+  }
+
+  /* 透光：高光玻璃字 —— 白顶部镜面高光 + 贴近笔画的彩色微光 + 细亮描边
+     注意：发光半径必须紧贴文字，过大会在密集歌词上连成一层"雾带"看着像框 */
+  body[data-glass="ios"] #cur .base{
+    color:rgb(var(--dl-color-rgb-s) / .96);
+    -webkit-text-stroke:.3px rgb(255 255 255 / .4);
+    text-shadow:0 -1px 0 rgb(255 255 255 / .8),0 1px 0 rgb(255 255 255 / .4),
+                0 2px 3px rgba(0,0,0,.7),0 0 6px rgb(var(--dl-color-rgb-s) / .35);
+  }
+  body[data-glass="ios"] #cur .fill{
+    color:#fff;-webkit-text-stroke:.3px rgb(255 255 255 / .5);
+    text-shadow:0 0 6px rgb(var(--dl-color-rgb-s) / .4),0 1px 3px rgba(0,0,0,.6);
+  }
+  body[data-glass="ios"] #next{
+    color:rgb(var(--dl-color-rgb-s) / .9);
+    text-shadow:0 1px 2px rgba(0,0,0,.6),0 0 6px rgb(var(--dl-color-rgb-s) / .3);
+  }
+
+  /* 液态玻璃（iOS 27 Liquid Glass）：清透镜面文字 —— 顶部镜面高光 + 主色折射微光 + 底部反光 */
+  body[data-glass="liquid"] #cur .base{
+    color:rgb(var(--dl-color-rgb-s) / .98);
+    -webkit-text-stroke:.3px rgb(255 255 255 / .4);
+    text-shadow:
+      0 -1px 0 rgb(255 255 255 / .85),
+      0 1px 0 rgb(255 255 255 / .35),
+      0 2px 4px rgba(0,0,0,.72),
+      0 0 7px rgb(var(--dl-color-rgb-s) / .32),
+      0 0 10px rgb(var(--dl-accent-rgb) / .26);
+  }
+  body[data-glass="liquid"] #cur .fill{
+    color:#fff;-webkit-text-stroke:.3px rgb(255 255 255 / .55);
+    text-shadow:0 1px 3px rgba(0,0,0,.55),0 0 7px rgb(var(--dl-color-rgb-s) / .4),0 0 9px rgb(var(--dl-accent-rgb) / .25);
+  }
+  body[data-glass="liquid"] #next{
+    color:rgb(var(--dl-color-rgb-s) / .92);
+    text-shadow:0 1px 2px rgba(0,0,0,.6),0 0 6px rgb(var(--dl-color-rgb-s) / .3);
+  }
+
+  /* 悬停控制条：仅鼠标移入时出现的纯文字按钮，无任何背景框 / 黑框 / 胶囊 */
+  #bar{
+    position:absolute;top:4px;left:50%;transform:translateX(-50%) translateY(-4px);
+    display:flex;align-items:center;gap:8px;padding:2px 4px;
+    background:transparent;border:0;box-shadow:none;
+    opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease;white-space:nowrap;z-index:10;
+  }
+  body:hover #bar{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}
+  #bar button{
+    border:0;background:transparent;
+    color:rgb(var(--dl-color-rgb-s) / .9);font-size:11px;font-weight:700;
+    font-family:inherit;padding:3px 4px;cursor:pointer;transition:color .2s;
+    text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 10px rgba(0,0,0,.7);
+  }
+  #bar button:hover{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 14px rgb(var(--dl-color-rgb-s) / .8)}
+  #bar .tip{font-size:10px;color:rgb(var(--dl-color-rgb-s) / .6);padding:0 3px;text-shadow:0 1px 3px rgba(0,0,0,.9)}
+  body.locked #bar{display:none}
+  #demoTag{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);font-size:10px;color:rgba(255,255,255,.45);display:none}
+  body.demo #demoTag{display:block}
+</style>
+</head>
+<body class="idle" data-glass="liquid">
+  <div id="wrap">
+    <div id="cur"><span class="base">qiu music 桌面歌词</span><span class="fill" aria-hidden="true">qiu music 桌面歌词</span></div>
+    <div id="next">在 qiu music 里播放歌曲，这里会同步显示歌词</div>
+  </div>
+  <div id="bar">
+    <span class="tip">按住歌词可拖动</span>
+    <button type="button" data-act="lock">锁定穿透</button>
+    <button type="button" data-act="hide">关闭歌词</button>
+  </div>
+  <div id="demoTag">桌面歌词预览</div>
+  <script>
+    (function () {
+      'use strict'
+      var T = window.__TAURI__ && window.__TAURI__.core
+      var invoke = T ? T.invoke : null
+      var curEl = document.getElementById('cur')
+      var baseEl = curEl.querySelector('.base')
+      var fillEl = curEl.querySelector('.fill')
+      var nextEl = document.getElementById('next')
+      var bar = document.getElementById('bar')
+      var rootStyle = document.documentElement.style
+      var SYSTEM_FONT = '-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif'
+
+      function setLine(text) {
+        if (baseEl.textContent !== text) {
+          baseEl.textContent = text
+          fillEl.textContent = text
+        }
+      }
+
+      function hexToRgb(hex) {
+        var h = String(hex || '').replace('#', '')
+        if (h.length !== 6) return [255, 255, 255]
+        return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]
+      }
+      function mixHex(a, b, t) {
+        var ca = hexToRgb(a), cb = hexToRgb(b)
+        var out = '#'
+        for (var i = 0; i < 3; i++) {
+          var v = Math.round(ca[i] + (cb[i] - ca[i]) * t)
+          out += ('0' + Math.max(0, Math.min(255, v)).toString(16)).slice(-2)
+        }
+        return out
+      }
+
+      // 自定义字体：按字体 id 取回 base64 -> FontFace 载入（仅 Tauri 歌词窗可用）
+      var currentFontId = null
+      var fontLoaded = {} // id -> family name
+      function applyFont(id) {
+        id = String(id || '')
+        if (id === currentFontId) return
+        currentFontId = id
+        if (!id) { rootStyle.setProperty('--dl-font', SYSTEM_FONT); return }
+        if (fontLoaded[id]) { rootStyle.setProperty('--dl-font', '"' + fontLoaded[id] + '", ' + SYSTEM_FONT); return }
+        if (!invoke) { rootStyle.setProperty('--dl-font', SYSTEM_FONT); return }
+        invoke('lyrics_font_data', { id: id }).then(function (b64) {
+          var bin = atob(b64)
+          var arr = new Uint8Array(bin.length)
+          for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i)
+          var family = 'qiuLyric_' + id
+          var face = new FontFace(family, arr.buffer)
+          return face.load().then(function (loaded) {
+            document.fonts.add(loaded)
+            fontLoaded[id] = family
+            if (currentFontId === id) rootStyle.setProperty('--dl-font', '"' + family + '", ' + SYSTEM_FONT)
+          })
+        }).catch(function () {
+          if (currentFontId === id) rootStyle.setProperty('--dl-font', SYSTEM_FONT)
+        })
+      }
+
+      var lastStyleKey = ''
+      var lastFs = 0
+      function applyStyle(snap) {
+        var style = (snap && snap.style) || {}
+        var color = /^#[0-9a-f]{6}$/i.test(String(style.color || '')) ? String(style.color).toLowerCase() : '#ffffff'
+        var accent = /^#[0-9a-f]{6}$/i.test(String(style.accent || '')) ? String(style.accent).toLowerCase() : '#0a84ff'
+        var op = Math.max(30, Math.min(100, Number(style.opacity) || 100)) / 100
+        var clear = Math.max(30, Math.min(100, Number(style.clear) || 72)) / 100
+        var glass = ['clear', 'blur', 'acrylic', 'ios', 'liquid'].indexOf(style.glass) >= 0 ? style.glass : 'liquid'
+        var key = color + '|' + accent + '|' + op + '|' + clear + '|' + glass
+        if (key !== lastStyleKey) {
+          lastStyleKey = key
+          rootStyle.setProperty('--dl-color', color)
+          rootStyle.setProperty('--dl-color-rgb', hexToRgb(color).join(','))
+          rootStyle.setProperty('--dl-color-rgb-s', hexToRgb(color).join(' '))
+          rootStyle.setProperty('--dl-op', op.toFixed(2))
+          rootStyle.setProperty('--dl-clear', clear.toFixed(2))
+          rootStyle.setProperty('--dl-accent-rgb', hexToRgb(accent).join(' '))
+          rootStyle.setProperty('--dl-fill-a', color)
+          rootStyle.setProperty('--dl-fill-b', mixHex(color, '#ffffff', 0.52))
+          if (document.body.dataset.glass !== glass) document.body.dataset.glass = glass
+        }
+        applyFont(style.fontId)
+      }
+
+      function apply(snap) {
+        applyStyle(snap)
+        var st = (snap && snap.state) || {}
+        var locked = !!(snap && snap.locked)
+        document.body.classList.toggle('locked', locked)
+        var style = (snap && snap.style) || {}
+        var fs = Number(st.fontSize) || Number(style.size) || 30
+        if (fs !== lastFs) {
+          lastFs = fs
+          rootStyle.setProperty('--fs', fs + 'px')
+        }
+
+        if (st.idle || !st.line) {
+          document.body.classList.add('idle')
+          setLine('qiu music 桌面歌词')
+          nextEl.textContent = '在 qiu music 里播放歌曲，这里会同步显示歌词'
+          fillEl.style.setProperty('--p', '0%')
+          fillEl.style.opacity = '0'
+          return
+        }
+        document.body.classList.remove('idle')
+        setLine(st.line)
+        if (nextEl.textContent !== (st.next || '')) nextEl.textContent = st.next || ''
+
+        var p = 100
+        var karaoke = false
+        if (st.lineStart != null && st.lineEnd != null && st.lineEnd > st.lineStart) {
+          karaoke = true
+          p = ((Number(st.t) || 0) - st.lineStart) / (st.lineEnd - st.lineStart) * 100
+          if (p < 0) p = 0
+          if (p > 100) p = 100
+        }
+        fillEl.style.setProperty('--p', p.toFixed(2) + '%')
+        fillEl.style.opacity = karaoke ? '1' : '0'
+      }
+
+      var polling = false
+      function tick() {
+        if (!invoke || polling) return
+        polling = true
+        invoke('get_lyrics_state').then(function (snap) {
+          polling = false
+          apply(snap)
+        }).catch(function () {
+          polling = false
+        })
+      }
+
+      if (invoke) {
+        setInterval(tick, 140)
+        tick()
+      } else {
+        // 浏览器直接打开时的静态预览
+        document.body.classList.add('demo')
+        var demo = {
+          locked: false,
+          style: { color: '#ffffff', opacity: 100, glass: 'liquid', clear: 72, accent: '#0a84ff', size: 30 },
+          state: {
+            line: '故事的小黄花 从出生那年就飘着',
+            next: '童年的荡秋千 随记忆一直晃到现在',
+            lineStart: 0, lineEnd: 4, t: 1.6, fontSize: 30
+          }
+        }
+        apply(demo)
+        setInterval(function () { demo.state.t = (demo.state.t + 0.14) % 4; apply(demo) }, 140)
+      }
+
+      // 拖动窗口：按住歌词区域（非按钮）即可拖动
+      document.addEventListener('mousedown', function (e) {
+        if (e.button !== 0) return
+        if (e.target.closest('#bar')) return
+        if (invoke) invoke('lyrics_window_cmd', { action: 'drag' }).catch(function () {})
+      })
+
+      bar.addEventListener('click', function (e) {
+        var btn = e.target.closest('button')
+        if (!btn || !invoke) return
+        var act = btn.getAttribute('data-act')
+        if (act === 'hide') {
+          invoke('lyrics_window_cmd', { action: 'hide' }).catch(function () {})
+        } else if (act === 'lock') {
+          invoke('lyrics_window_cmd', { action: 'lock', value: true }).catch(function () {})
+        }
+      })
+    })()
+  </script>
+</body>
+</html>

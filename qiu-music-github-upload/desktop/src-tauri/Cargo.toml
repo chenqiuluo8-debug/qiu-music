@@ -1,0 +1,23 @@
+[package]
+name = "melody-desktop"
+version = "1.8.0"
+edition = "2021"
+description = "Melody 桌面端（原生窗口）"
+authors = ["Melody contributors"]
+license = "MIT"
+repository = "https://github.com/yourname/melody"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+melody = { path = "../.." }
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true

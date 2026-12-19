@@ -1,0 +1,28 @@
+{
+  "identifier": "default",
+  "description": "Melody 桌面端默认能力（主窗口 + 桌面歌词悬浮窗）",
+  "windows": [
+    "main",
+    "lyrics"
+  ],
+  "remote": {
+    "urls": [
+      "http://127.0.0.1:*",
+      "http://127.0.0.1:*/*",
+      "http://localhost:*",
+      "http://localhost:*/*"
+    ]
+  },
+  "permissions": [
+    "core:default",
+    "allow-get-lyrics-state",
+    "allow-lyrics-window-cmd",
+    "allow-lyrics-font-data",
+    "allow-set-app-orientation",
+    "core:window:allow-minimize",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging",
+    "core:window:allow-is-maximized",
+    "core:window:allow-toggle-maximize"
+  ]
+}

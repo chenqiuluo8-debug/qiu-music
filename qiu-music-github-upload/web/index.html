@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>qiu music · 沉浸式听歌</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236fe0ff'/%3E%3Cstop offset='.52' stop-color='%230a84ff'/%3E%3Cstop offset='1' stop-color='%232a3bff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='31' fill='url(%23g)'/%3E%3Cg fill='%23fff'%3E%3Cellipse cx='35' cy='70' rx='12' ry='9' transform='rotate(-18 35 70)'/%3E%3Cellipse cx='66' cy='63' rx='12' ry='9' transform='rotate(-18 66 63)'/%3E%3Crect x='41' y='33' width='6.5' height='39' rx='3'/%3E%3Crect x='72' y='27' width='6.5' height='38' rx='3'/%3E%3Cpath d='M41 33l37.5-8v11.5L41 44.5z'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css?v=1.8.0">
+</head>
+<body>
+<div class="app" id="app" data-glass="liquid">
+
+  <!-- 环境光斑：为毛玻璃提供流动的色彩底 -->
+  <div class="ambient" id="ambient" aria-hidden="true">
+    <span class="blob b1"></span>
+    <span class="blob b2"></span>
+    <span class="blob b3"></span>
+    <span class="blob b4"></span>
+  </div>
+
+  <!-- 顶部毛玻璃栏：无边框窗口的拖拽区（桌面端），颜色与内容融为一体，不显示软件名 -->
+  <header class="topbar" id="topbar" data-tauri-drag-region>
+    <div class="top-tabs" id="topTabs">
+      <span class="tab-morph" id="tabMorph" aria-hidden="true"></span>
+      <button class="tab active" data-tab="feed">推荐</button>
+      <button class="tab" data-tab="search">搜索</button>
+      <button class="tab" data-tab="playlists">歌单</button>
+    </div>
+    <div class="topbar-right" data-tauri-drag-region>
+      <button class="icon-btn gear-btn" id="settingsBtn" title="设置" aria-label="设置">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.08A1.7 1.7 0 0 0 10.17 3V3a2 2 0 1 1 4 0v.09c0 .68.4 1.3 1.03 1.56.62.26 1.34.13 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.08c.26.62.88 1.03 1.56 1.03H21a2 2 0 1 1 0 4h-.09c-.68 0-1.3.4-1.56 1.03z"/></svg>
+      </button>
+      <div class="win-btns" id="winBtns" style="display:none">
+        <button class="win-btn" id="winMin" title="最小化" aria-label="最小化"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+        <button class="win-btn win-close" id="winClose" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 刷歌流 -->
+  <main class="feed" id="feed">
+    <div class="feed-loading" id="feedLoading">
+      <div class="spinner"></div>
+      <p>正在为你准备歌单…</p>
+    </div>
+  </main>
+
+  <!-- 搜索视图（洛雪式多平台搜索） -->
+  <section class="search-view" id="searchView">
+    <div class="search-box">
+      <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input id="searchInput" type="text" placeholder="搜索歌曲、歌手" autocomplete="off">
+      <button id="searchClear" class="clear-btn" style="display:none">✕</button>
+    </div>
+    <div class="search-tabs" id="searchTabs" role="group" aria-label="搜索音源平台">
+      <button class="st-tab active" data-src="all">聚合</button>
+      <button class="st-tab" data-src="wy">小芸音乐</button>
+      <button class="st-tab" data-src="tx">小秋音乐</button>
+      <button class="st-tab" data-src="kw">小蜗音乐</button>
+    </div>
+    <div class="search-results glass-list" id="searchResults">
+      <div class="empty-state">输入关键词开始搜索</div>
+    </div>
+  </section>
+
+  <!-- 横竖屏切换（黄圈位置：卡片右侧上方；状态持久化，下次启动保持） -->
+  <button class="orient-btn" id="orientBtn" type="button" title="切换横屏" aria-label="切换横竖屏">
+    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2.2"/><path d="M10.5 18.2h3"/><path d="M3.5 9.5a7.5 7.5 0 0 1 3.2-4.6M20.5 14.5a7.5 7.5 0 0 1-3.2 4.6"/><path d="M3.4 6.3v3.4h3.4M20.6 17.7v-3.4h-3.4"/></svg>
+  </button>
+
+  <!-- 歌单视图（收藏已并入「我喜欢的音乐」普通歌单，没有特殊文件夹） -->
+  <section class="search-view" id="playlistsView">
+    <div class="fav-head">
+      <h2>我的歌单</h2>
+      <p class="fav-sub" id="plSub">收藏的歌都在「我喜欢的音乐」，可随意新建与导入歌单</p>
+    </div>
+    <div class="pl-toolbar">
+      <div class="seg" id="plModeSeg" role="group" aria-label="歌单播放方式">
+        <button type="button" class="seg-btn active" data-mode="order">顺序</button>
+        <button type="button" class="seg-btn" data-mode="shuffle">随机</button>
+        <button type="button" class="seg-btn" data-mode="one">单曲循环</button>
+      </div>
+      <div class="pl-toolbar-btns">
+        <button type="button" class="btn small" id="plNewBtn">＋ 新建歌单</button>
+        <button type="button" class="btn primary small" id="plImportBtn">＋ 导入歌单</button>
+      </div>
+    </div>
+    <div class="search-results glass-list" id="plList">
+      <div class="empty-state">还没有导入的歌单<br><span class="empty-sub">点右上角「导入歌单」开始</span></div>
+    </div>
+    <div class="pl-detail" id="plDetail" style="display:none">
+      <div class="pl-detail-head">
+        <button type="button" class="glass-round pl-back" id="plBack" title="返回歌单列表" aria-label="返回歌单列表">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="pl-detail-meta">
+          <div class="pl-detail-name" id="plDetailName">歌单</div>
+          <div class="pl-detail-sub" id="plDetailSub"></div>
+        </div>
+      </div>
+      <div class="search-results glass-list" id="plTracks" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <!-- 底部毛玻璃迷你播放器 -->
+  <div class="mini-player" id="miniPlayer">
+    <img class="mini-cover" id="miniCover" src="" alt="">
+    <div class="mini-info" id="miniInfo">
+      <div class="mini-title" id="miniTitle">未播放</div>
+      <div class="mini-artist" id="miniArtist">向下滑动开始听歌</div>
+    </div>
+    <button class="mini-btn" id="miniLyricBtn" title="查看歌词" aria-label="查看歌词"><span>词</span></button>
+    <button class="mini-play" id="miniPlay" title="播放/暂停" aria-label="播放或暂停">
+      <svg id="miniPlayIcon" viewBox="0 0 24 24" width="22" height="22"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+    </button>
+    <div class="progress-track" id="progressTrack" role="slider" tabindex="0" aria-label="播放进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="progress-rail"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="progress-thumb" id="progressThumb"></div>
+    </div>
+  </div>
+
+  <!-- 软件内歌词页 -->
+  <section class="lyrics-view" id="lyricsView" aria-hidden="true">
+    <div class="lyrics-bg" id="lyricsBg"></div>
+    <div class="lyrics-shade"></div>
+    <div class="lyrics-top">
+      <button class="glass-round" id="lyricsClose" title="收起歌词" aria-label="收起歌词">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <span class="lyrics-top-title">正在播放 · 歌词</span>
+      <button class="glass-round" id="lyricsFav" title="收藏" aria-label="收藏">
+        <svg viewBox="0 0 24 24" width="20" height="20"></svg>
+      </button>
+    </div>
+    <div class="lyrics-head">
+      <img class="lyrics-cover" id="lyricsCover" src="" alt="">
+      <div class="lyrics-meta">
+        <div class="lyrics-title" id="lyricsTitle">未播放</div>
+        <div class="lyrics-artist" id="lyricsArtist">选择一首歌开始</div>
+      </div>
+    </div>
+    <div class="lyrics-scroll" id="lyricsScroll">
+      <div class="lyrics-lines" id="lyricsLines"></div>
+    </div>
+    <div class="lyrics-dock">
+      <div class="lyrics-progress">
+        <span class="time-label" id="lyricsCur">0:00</span>
+        <input type="range" id="lyricsSeek" class="range" min="0" max="1000" value="0" step="1" aria-label="播放进度">
+        <span class="time-label" id="lyricsDur">0:00</span>
+      </div>
+      <div class="lyrics-controls">
+        <button class="dock-btn" id="lyricsPrev" title="上一首" aria-label="上一首">
+          <svg viewBox="0 0 24 24" width="20" height="20"><path d="M7 5v14M19 5l-10 7 10 7V5z" fill="currentColor"/></svg>
+        </button>
+        <button class="dock-btn dock-play" id="lyricsPlay" title="播放/暂停" aria-label="播放或暂停">
+          <svg id="lyricsPlayIcon" viewBox="0 0 24 24" width="26" height="26"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+        </button>
+        <button class="dock-btn" id="lyricsNext" title="下一首" aria-label="下一首">
+          <svg viewBox="0 0 24 24" width="20" height="20"><path d="M17 5v14M5 5l10 7-10 7V5z" fill="currentColor"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 浮动音频元素 -->
+  <audio id="audio" preload="none"></audio>
+
+  <!-- 设置面板（毛玻璃底部弹层） -->
+  <div class="sheet-backdrop" id="settingsSheet">
+    <div class="sheet glass-sheet" role="dialog" aria-label="设置">
+      <div class="sheet-handle"></div>
+      <div class="settings-head">
+        <h2>设置</h2>
+        <button class="done-btn" id="settingsClose">完成</button>
+      </div>
+      <div class="settings-body" id="settingsBody">
+
+        <!-- 播放 -->
+        <section class="set-section">
+          <h3>播放</h3>
+          <div class="group">
+            <div class="row">
+              <div class="row-label">
+                <span class="row-ic ic-blue"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.6 6a8.6 8.6 0 0 1 0 12" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round"/></svg></span>
+                <span>输出设备</span>
+              </div>
+              <select class="set-select" id="outDevice" aria-label="输出设备"></select>
+            </div>
+            <div class="row">
+              <div class="row-label">
+                <span class="row-ic ic-indigo"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 10v4h3l4 3V7l-4 3H5z" fill="currentColor"/><path d="M15.5 9.2a4 4 0 0 1 0 5.6" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></span>
+                <span>音量</span>
+              </div>
+              <div class="row-ctl">
+                <input type="range" class="range" id="volume" min="0" max="1" step="0.01" value="1" aria-label="音量">
+                <span class="row-val" id="volumeVal">100%</span>
+              </div>
+            </div>
+            <div class="row">
+              <div class="row-label">
+                <span class="row-ic ic-orange"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M4 14v-4M8 17V7M12 19V5M16 16V8M20 13v-2" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></span>
+                <span>播放音质</span>
+              </div>
+              <select class="set-select" id="qualitySel" aria-label="播放音质">
+                <option value="128k">标准 · 128k</option>
+                <option value="320k">高品 · 320k</option>
+                <option value="flac">无损 · FLAC</option>
+                <option value="flac24bit">母带 · FLAC 24bit</option>
+              </select>
+            </div>
+          </div>
+          <p class="section-note">选「跟随系统默认」以外的设备时，声音由 qiu music 内置音频引擎直接输出到该设备（不影响系统默认设备）；音质设置对之后取链的歌曲生效。</p>
+        </section>
+
+        <!-- 桌面歌词 -->
+        <section class="set-section">
+          <h3>桌面歌词</h3>
+          <div class="group">
+            <div class="row">
+              <div class="row-label">
+                <span class="row-ic ic-purple"><span class="ic-glyph">词</span></span>
+                <span>显示桌面歌词</span>
+              </div>
+              <label class="switch"><input type="checkbox" id="desktopLyricsSw" aria-label="显示桌面歌词"><span class="knob"></span></label>
+            </div>
+            <div class="row">
+              <div class="row-label">
+                <span class="row-ic ic-purple"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M7 5h10M12 5v14M8 19h8" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></span>
+                <span>歌词字号</span>
+              </div>
+              <div class="row-ctl">
+                <input type="range" class="range" id="desktopSize" min="18" max="52" step="1" value="30" aria-label="桌面歌词字号">
+                <span class="row-val" id="desktopSizeVal">30px</span>
+              </div>
+            </div>
+            <div class="row dl-color-row">
+              <div class="row-label">
+                <span class="row-ic ic-pink"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 3.5c3.1 3.7 5.5 6.7 5.5 9.6a5.5 5.5 0 0 1-11 0c0-2.9 2.4-5.9 5.5-9.6z" fill="currentColor"/></svg></span>
+                <span>文字颜色</span>
+              </div>
+              <div class="row-ctl accent-ctl dl-color-ctl">
+                <div class="accent-swatches" id="desktopColorSwatches" role="group" aria-label="桌面歌词文字颜色">
+                  <button type="button" class="swatch active" data-color="#ffffff" style="--sw:#ffffff" title="纯白" aria-label="纯白"></button>
+                  <button type="button" class="swatch" data-color="#ffe4b8" style="--sw:#ffe4b8" title="暖白" aria-label="暖白"></button>
+                  <button type="button" class="swatch" data-color="#8fe3ff" style="--sw:#8fe3ff" title="天青" aria-label="天青"></button>
+                  <button type="button" class="swatch" data-color="#ffb6d5" style="--sw:#ffb6d5" title="樱粉" aria-label="樱粉"></button>
+                  <button type="button" class="swatch" data-color="#a7f3cf" style="--sw:#a7f3cf" title="薄荷" aria-label="薄荷"></button>
+                  <button type="button" class="swatch" data-color="#ffd166" style="--sw:#ffd166" title="琥珀" aria-label="琥珀"></button>
+                  <button type="button" class="swatch" data-color="#c9b8ff" style="--sw:#c9b8ff" title="紫罗兰" aria-label="紫罗兰"></button>
+                </div>
+                <input type="color" class="accent-pick" id="desktopColorPick" value="#ffffff" title="自定义桌面歌词文字颜色" aria-label="自定义桌面歌词文字颜色">
+              </div>
+            </div>
+            <div class="row">
+              <div class="row-label">
+                <span class="row-ic ic-blue"><svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></span>
+                <span>文字透明度</span>
+              </div>
+              <div class="row-ctl">
+                <input type="range" class="range" id="desktopOpacity" min="30" max="100" step="1" value="100" aria-label="桌面歌词文字透明度">
+                <span class="row-val" id="desktopOpacityVal">100%</span>
+              </div>
+            </div>
+            <div class="row">
+              <div class="row-label">
+                <span class="row-ic ic-indigo"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 19V7l9-3v12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 11l9-3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M14 16h6M17 16v5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></span>
+                <span>歌词字体</span>
+              </div>
+              <div class="row-ctl dl-font-ctl">
+                <select class="set-select" id="desktopFontSel" aria-label="桌面歌词字体"></select>
+                <button type="button" class="mini-pill" id="fontImportBtn" title="导入本地字体文件">导入</button>
+                <button type="button" class="mini-pill ghost" id="fontDeleteBtn" title="删除当前导入的字体" disabled>删除</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="row-label">
+                <span class="row-ic ic-purple"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 4l8 4-8 4-8-4 8-4z" fill="currentColor"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/></svg></span>
+                <span>歌词材质</span>
+              </div>
+              <div class="seg glass-seg compact-seg" id="desktopGlassSeg" role="group" aria-label="桌面歌词文字材质">
+                <button type="button" class="seg-btn" data-dglass="clear">透明</button>
+                <button type="button" class="seg-btn" data-dglass="blur">模糊</button>
+                <button type="button" class="seg-btn" data-dglass="acrylic">亚克力</button>
+                <button type="button" class="seg-btn" data-dglass="ios">透光</button>
+                <button type="button" class="seg-btn active" data-dglass="liquid">液态玻璃</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="row-label">
+                <span class="row-ic ic-gray"><svg viewBox="0 0 24 24" width="14" height="14"><rect x="5" y="11" width="14" height="9" rx="2.2" fill="currentColor"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3" stroke="currentColor" stroke-width="2" fill="none"/></svg></span>
+                <span>锁定（鼠标穿透）</span>
+              </div>
+              <label class="switch"><input type="checkbox" id="desktopLockSw" aria-label="锁定桌面歌词"><span class="knob"></span></label>
+            </div>
+          </div>
+          <input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" hidden>
+          <p class="section-note" id="desktopNote">独立的置顶悬浮窗（完全透明、无背景框），位置、开关、锁定、颜色 / 字号 / 透明度 / 字体与材质全部自动保存，重启软件后原样恢复。歌词材质（透明 / 模糊 / 亚克力 / 透光 / 液态玻璃）只作用在歌词文字本身。默认停靠屏幕底部居中；未锁定时可按住拖动；锁定后鼠标可穿透歌词操作桌面，可在本页解锁。</p>
+        </section>
+
+        <!-- 歌词 -->
+        <section class="set-section">
+          <h3>歌词</h3>
+          <div class="group">
+            <div class="row">
+              <div class="row-label">
+                <span class="row-ic ic-purple"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 4l8 4-8 4-8-4 8-4z" fill="currentColor"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/></svg></span>
+                <span>歌词页材质</span>
+              </div>
+              <div class="seg glass-seg compact-seg" id="lyricsGlassSeg" role="group" aria-label="软件内歌词文字材质">
+                <button type="button" class="seg-btn" data-lglass="blur">模糊</button>
+                <button type="button" class="seg-btn" data-lglass="acrylic">亚克力</button>
+                <button type="button" class="seg-btn" data-lglass="ios">透光</button>
+                <button type="button" class="seg-btn active" data-lglass="liquid">液态玻璃</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="row-label">
+                <span class="row-ic ic-teal"><svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 8v4.2l2.6 1.8" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round"/></svg></span>
+                <span>歌词偏移</span>
+              </div>
+              <div class="row-ctl">
+                <input type="range" class="range" id="lyricOffset" min="-1" max="1" step="0.05" value="0" aria-label="歌词偏移">
+                <span class="row-val" id="lyricOffsetVal">0.0s</span>
+              </div>
+            </div>
+          </div>
+          <p class="section-note">「歌词页材质」控制软件内全部歌词文字（歌词页逐行歌词、卡片实时歌词）的文字材质效果：模糊 / 亚克力 / 透光 / 液态玻璃（iOS 27 Liquid Glass），只作用在文字上，与桌面歌词的文字材质互不影响；歌词比声音慢时调大（+），快时调小（−）。支持逐行卡拉 OK 高亮、点击任意行跳转播放进度。</p>
+        </section>
+
+        <!-- 外观 -->
+        <section class="set-section">
+          <h3>外观</h3>
+          <div class="group">
+            <div class="row accent-row">
+              <div class="row-label">
+                <span class="row-ic ic-blue"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.8-.5-1.3 0-.9.8-1.7 1.7-1.7H17a4 4 0 0 0 4-4c0-4.4-4-8.1-9-8.1z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="7.6" cy="11" r="1.2" fill="currentColor"/><circle cx="10.4" cy="7.4" r="1.2" fill="currentColor"/><circle cx="14.6" cy="7.6" r="1.2" fill="currentColor"/></svg></span>
+                <span>界面颜色</span>
+              </div>
+              <div class="row-ctl accent-ctl">
+                <div class="accent-swatches" id="accentSwatches" role="group" aria-label="界面颜色预设">
+                  <button type="button" class="swatch" data-color="#ff375f" style="--sw:#ff375f" title="玫红" aria-label="玫红"></button>
+                  <button type="button" class="swatch" data-color="#ff9f0a" style="--sw:#ff9f0a" title="暖橙" aria-label="暖橙"></button>
+                  <button type="button" class="swatch" data-color="#30d158" style="--sw:#30d158" title="青柠绿" aria-label="青柠绿"></button>
+                  <button type="button" class="swatch" data-color="#64d2ff" style="--sw:#64d2ff" title="天青" aria-label="天青"></button>
+                  <button type="button" class="swatch active" data-color="#0a84ff" style="--sw:#0a84ff" title="苹果蓝" aria-label="苹果蓝"></button>
+                  <button type="button" class="swatch" data-color="#5e5ce6" style="--sw:#5e5ce6" title="靛蓝" aria-label="靛蓝"></button>
+                  <button type="button" class="swatch" data-color="#bf5af2" style="--sw:#bf5af2" title="紫罗兰" aria-label="紫罗兰"></button>
+                </div>
+                <input type="color" class="accent-pick" id="accentPick" value="#0a84ff" title="自定义界面颜色" aria-label="自定义界面颜色">
+              </div>
+            </div>
+            <div class="row">
+              <div class="row-label">
+                <span class="row-ic ic-indigo"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 4l8 4-8 4-8-4 8-4z" fill="currentColor"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/></svg></span>
+                <span>玻璃材质</span>
+              </div>
+              <div class="seg glass-seg" id="glassStyleSeg" role="group" aria-label="玻璃材质">
+                <button type="button" class="seg-btn" data-glass="blur">模糊</button>
+                <button type="button" class="seg-btn" data-glass="acrylic">亚克力</button>
+                <button type="button" class="seg-btn" data-glass="ios">透光</button>
+                <button type="button" class="seg-btn active" data-glass="liquid">液态玻璃</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="row-label">
+                <span class="row-ic ic-pink"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 4l1.6 4.4L18 10l-4.4 1.6L12 16l-1.6-4.4L6 10l4.4-1.6L12 4zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z" fill="currentColor"/></svg></span>
+                <span>毛玻璃模糊</span>
+              </div>
+              <div class="row-ctl">
+                <input type="range" class="range" id="glassBlur" min="8" max="48" step="1" value="28" aria-label="毛玻璃模糊强度">
+                <span class="row-val" id="glassBlurVal">28px</span>
+              </div>
+            </div>
+            <div class="row">
+              <div class="row-label">
+                <span class="row-ic ic-teal"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 3.5c3.1 3.7 5.5 6.7 5.5 9.6a5.5 5.5 0 0 1-11 0c0-2.9 2.4-5.9 5.5-9.6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.4 14.2a2.8 2.8 0 0 0 2.4 2.7" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg></span>
+                <span>玻璃通透度</span>
+              </div>
+              <div class="row-ctl">
+                <input type="range" class="range" id="glassClear" min="30" max="100" step="1" value="72" aria-label="玻璃通透度">
+                <span class="row-val" id="glassClearVal">72%</span>
+              </div>
+            </div>
+            <div class="row">
+              <div class="row-label">
+                <span class="row-ic ic-green"><svg viewBox="0 0 24 24" width="14" height="14"><circle cx="8" cy="10" r="4" fill="currentColor" opacity=".9"/><circle cx="16" cy="13" r="4.5" fill="currentColor" opacity=".55"/><circle cx="11" cy="17" r="3" fill="currentColor" opacity=".7"/></svg></span>
+                <span>动态氛围背景</span>
+              </div>
+              <label class="switch"><input type="checkbox" id="ambientSw" aria-label="动态氛围背景"><span class="knob"></span></label>
+            </div>
+          </div>
+          <p class="section-note">界面颜色用于进度条、滑块、开关、收藏 / 播放高亮与主按钮；玻璃材质可选「模糊 / 亚克力 / 透光 / 液态玻璃（iOS 27 风格）」，作用于顶栏、迷你播放器、设置面板、歌词页与列表；通透度越高越清透，越低越着色；模糊强度可与通透度自由搭配。</p>
+        </section>
+
+        <!-- 音源 -->
+        <section class="set-section">
+          <h3>音源</h3>
+          <div class="group">
+            <div class="row">
+              <div class="row-label">
+                <span class="row-ic ic-green"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M9 18V6l10-2v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="16.5" cy="16" r="2.5" fill="currentColor"/></svg></span>
+                <span>当前音源脚本</span>
+              </div>
+              <span class="row-status" id="sourceState">内置 · qiu music 源</span>
+            </div>
+            <div class="row col">
+              <div class="row-label"><span>已声明音源</span></div>
+              <div class="src-chips" id="sourceChips"></div>
+            </div>
+            <div class="row col">
+              <div class="row-label"><span>导入洛雪自定义源脚本</span></div>
+              <textarea class="source-area" id="sourceScript" spellcheck="false" placeholder="在此粘贴洛雪音乐自定义源脚本（.js）…&#10;脚本需符合洛雪协议：使用 globalThis.lx 的 on / send / request，并实现 musicUrl 取链。"></textarea>
+            </div>
+            <div class="btn-row">
+              <button class="btn primary" id="sourceSave">保存并启用</button>
+              <button class="btn" id="sourceReset">恢复内置</button>
+            </div>
+          </div>
+          <p class="section-note">支持任意洛雪「自定义源脚本」：保存后立即对全部取链生效并持久化到数据目录（重启仍生效），遇到问题可一键恢复内置。搜索与歌词走网易云直连，不受音源脚本切换影响。</p>
+        </section>
+
+        <!-- 关于 -->
+        <section class="set-section">
+          <h3>关于</h3>
+          <div class="group">
+            <div class="row"><div class="row-label"><span class="row-ic ic-blue"><span class="ic-glyph">♪</span></span><span>qiu music 版本</span></div><span class="row-status" id="appVersion">1.8.0</span></div>
+            <div class="row"><div class="row-label"><span>音源协议</span></div><span class="row-status">洛雪自定义源 (LX Source)</span></div>
+            <div class="row"><div class="row-label"><span>推荐策略</span></div><span class="row-status" style="max-width:70%">画像 + 收听时长/完成度 + 划过次数 + 多样性探索</span></div>
+            <div class="row"><div class="row-label"><span>收藏存储</span></div><span class="row-status">%APPDATA%\Melody\playlists.json（我喜欢的音乐）</span></div>
+          </div>
+          <p class="section-note">仅供个人学习研究。音乐版权归原权利人所有，请支持正版。</p>
+        </section>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- 导入歌单弹层 -->
+  <div class="sheet-backdrop" id="importSheet">
+    <div class="sheet glass-sheet" role="dialog" aria-label="导入歌单">
+      <div class="sheet-handle"></div>
+      <div class="settings-head">
+        <h2>导入歌单</h2>
+        <button class="done-btn" id="importClose">取消</button>
+      </div>
+      <div class="import-body">
+        <div class="group">
+          <div class="row col">
+            <div class="row-label"><span>歌单链接 / 歌单 ID / 歌曲列表</span></div>
+            <textarea class="source-area import-area" id="importText" spellcheck="false" placeholder="① 粘贴网易云歌单链接或歌单 ID（如 24381616）&#10;② 或每行一首「歌名 - 歌手」/ 歌名&#10;③ 或 m3u 播放列表、JSON 歌曲数组"></textarea>
+          </div>
+          <div class="row">
+            <div class="row-label"><span>歌单名称（可选）</span></div>
+            <input class="set-input" id="importName" type="text" maxlength="40" placeholder="留空自动命名" aria-label="歌单名称">
+          </div>
+        </div>
+        <div class="btn-row" style="padding:12px 0 0">
+          <button type="button" class="btn" id="importFileBtn">选择文件…</button>
+          <button type="button" class="btn primary" id="importSubmit">开始导入</button>
+        </div>
+        <input type="file" id="importFile" accept=".txt,.m3u,.m3u8,.json,.list,.lxmc,text/plain,application/json" style="display:none">
+        <p class="section-note" id="importNote" style="margin:10px 2px 0">支持直接选择洛雪音乐导出的 .lxmc 歌单文件（保留平台、曲目与封面）。网易云歌单链接会读取完整曲目；文本列表会按歌名逐首匹配（最多 80 行）。导入后保存在本机，可在「歌单」页随时播放并切换顺序 / 随机 / 单曲循环。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 确认弹窗（替代原生 confirm，不再显示 127.0.0.1 窗口） -->
+  <div class="sheet-backdrop" id="confirmSheet">
+    <div class="modal glass-modal" role="dialog" aria-modal="true" aria-label="确认操作">
+      <div class="modal-title" id="confirmTitle">确认</div>
+      <div class="modal-body" id="confirmBody">确定要执行这个操作吗？</div>
+      <div class="modal-btns">
+        <button type="button" class="btn modal-cancel" id="confirmCancel">取消</button>
+        <button type="button" class="btn primary modal-ok" id="confirmOk">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 输入弹窗（替代原生 prompt） -->
+  <div class="sheet-backdrop" id="promptSheet">
+    <div class="modal glass-modal" role="dialog" aria-modal="true" aria-label="输入名称">
+      <div class="modal-title" id="promptTitle">新建歌单</div>
+      <div class="modal-body">
+        <input class="set-input modal-input" id="promptInput" type="text" maxlength="40" placeholder="" aria-label="输入名称">
+      </div>
+      <div class="modal-btns">
+        <button type="button" class="btn modal-cancel" id="promptCancel">取消</button>
+        <button type="button" class="btn primary modal-ok" id="promptOk">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+<script src="/app.js?v=1.8.0"></script>
+</body>
+</html>
